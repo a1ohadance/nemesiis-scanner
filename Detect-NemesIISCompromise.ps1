@@ -167,7 +167,8 @@ $HIGH_PATTERNS = @(
     @{ Name = 'ASPX-POWERSHELL';      Regex = '(?i)powershell\.exe\s+.*(?:-enc|-command|-nop)'; Desc = 'PowerShell execution with encoding/bypass flags' }
     @{ Name = 'ASPX-WSCRIPT-SHELL';   Regex = '(?i)CreateObject\s*\(\s*["\x27](?:Wscript|WScript)\.Shell'; Desc = 'WScript.Shell COM object creation' }
     @{ Name = 'ASPX-SERVER-EXEC';     Regex = '(?i)Server\.(?:Execute|Transfer|CreateObject)'; Desc = 'Server-side code execution via Server object' }
-    @{ Name = 'ASPX-UPLOAD-SAVE';     Regex = '(?i)(?:FileUpload|PostedFile).*\.SaveAs\s*\('; Desc = 'File upload with arbitrary SaveAs path' }
+    @{ Name = 'ASPX-UPLOAD-SAVE';     Regex = '(?i)(?:FileUpload|PostedFile|Request\.Files).*\.SaveAs\s*\('; Desc = 'File upload with arbitrary SaveAs path' }
+    @{ Name = 'ASPX-WMI-EXEC';       Regex = '(?i)Win32_Process.*Create|ManagementClass.*Win32_Process'; Desc = 'WMI-based process creation (Win32_Process.Create)' }
     @{ Name = 'JSP-RUNTIME-EXEC';     Regex = '(?i)Runtime\.getRuntime\(\)\.exec\s*\('; Desc = 'Java Runtime.exec() command execution' }
     @{ Name = 'JSP-PROCESSBUILDER';   Regex = '(?i)ProcessBuilder\s*\(';         Desc = 'Java ProcessBuilder command execution' }
     @{ Name = 'JSP-CMD-PARAM';        Regex = '(?i)request\.getParameter\s*\(\s*["\x27](?:c|cmd|command|exec|e)\s*["\x27]'; Desc = 'JSP command parameter (c/cmd/exec)' }
@@ -176,6 +177,7 @@ $HIGH_PATTERNS = @(
     @{ Name = 'GENERIC-BASE64-BLOCK'; Regex = '(?i)(?:FromBase64String|base64_decode|atob)\s*\(\s*["\x27][A-Za-z0-9+/]{200,}'; Desc = 'Large base64-encoded payload block' }
     @{ Name = 'GENERIC-CERTUTIL-DL';  Regex = '(?i)certutil(?:\.exe)?\s+.*-urlcache\s+.*-split\s+.*-f'; Desc = 'certutil download cradle' }
     @{ Name = 'GENERIC-BITSADMIN-DL'; Regex = '(?i)bitsadmin(?:\.exe)?\s+/transfer';      Desc = 'BITS transfer download' }
+    @{ Name = 'DOTNET-COMPILE';       Regex = '(?i)VBCodeProvider|CSharpCodeProvider|CompileAssemblyFrom'; Desc = 'Dynamic code compilation provider (runtime webshell)' }
 )
 
 # Content patterns (MEDIUM = suspicious but could be legitimate)
@@ -185,7 +187,6 @@ $MEDIUM_PATTERNS = @(
     @{ Name = 'HIDDEN-INPUT-CMD';     Regex = '(?i)<input[^>]*(?:hidden|type=["\x27]text)[^>]*(?:cmd|command|exec)'; Desc = 'Hidden input field with command parameter' }
     @{ Name = 'IFRAME-HIDDEN';        Regex = '(?i)<iframe[^>]*(?:width\s*=\s*["\x27]?0|height\s*=\s*["\x27]?0|display\s*:\s*none)'; Desc = 'Hidden iframe (may load external content)' }
     @{ Name = 'OBFUSCATED-CONCAT';    Regex = '(?i)(?:chr\s*\(\s*\d+\s*\)\s*[&+]\s*){4,}'; Desc = 'Character code obfuscation chain' }
-    @{ Name = 'VB-COMPILE';           Regex = '(?i)VBCodeProvider|CSharpCodeProvider|CompileAssemblyFrom'; Desc = 'Dynamic code compilation provider' }
     @{ Name = 'SHORT-ASPX-EXEC';      Regex = '(?i)<%.*(?:Process|cmd\.exe|powershell).*%>'; Desc = 'Inline ASP code block with execution' }
     @{ Name = 'NEMESIIS-COMPILATION'; Regex = '(?i)(?:shared\s+sub\s+new|#end\s+externalsource)'; Desc = 'NemesIIS runtime compilation marker' }
 )
@@ -572,7 +573,7 @@ function Invoke-ProcessChainCheck {
                 if ($f.Extension -in @('.cs', '.vb')) {
                     try {
                         $content = [System.IO.File]::ReadAllText($f.FullName, [System.Text.Encoding]::UTF8)
-                        if ($content -match '(?i)Process\.Start|ProcessStartInfo|Runtime\.getRuntime|cmd\.exe|powershell') {
+                        if ($content -match '(?i)Process\.Start|ProcessStartInfo|Runtime\.getRuntime|cmd\.exe[\s"''\\/?]|powershell') {
                             $findings += @{
                                 severity      = 'HIGH'
                                 module        = 'process_chain'
@@ -1576,10 +1577,11 @@ function Invoke-RecentFileCheck {
     $webExts = @('.aspx', '.asp', '.jsp', '.php', '.ashx', '.asmx', '.config', '.asax', '.svc', '.cshtml')
 
     $quickPatterns = @(
-        'eval\s*\(', 'Execute\s*\(', 'cmd\.exe', 'powershell',
+        'eval\s*\(', 'Execute\s*\(', 'cmd\.exe[\s"''\\/?]', 'powershell',
         'Runtime\.getRuntime', 'ProcessStartInfo', 'WScript\.Shell',
         'passthru\s*\(', 'system\s*\(', 'base64_decode',
-        'FromBase64String', 'certutil', 'bitsadmin'
+        'FromBase64String', 'certutil', 'bitsadmin',
+        'Win32_Process'
     )
     $quickPattern = $quickPatterns -join '|'
 
@@ -2175,7 +2177,7 @@ $statsStr        </div>
                     <img src="data:image/png;base64,$NACSA_LOGO_B64" alt="NACSA">
                     <div class="detail"><strong>Agency</strong> National Cyber Security Agency</div>
                     <div class="detail"><strong>Under</strong> National Security Council, PM's Department</div>
-                    <div class="detail"><strong>Email</strong> <a href="mailto:admin@nacsa.gov.my">admin@nacsa.gov.my</a></div>
+                    <div class="detail"><strong>Email</strong> <a href="mailto:cert@nc4.gov.my">cert@nc4.gov.my</a></div>
                     <div class="detail"><strong>Fax</strong> +603-8064 4848</div>
                     <div class="detail"><strong>Web</strong> <a href="https://www.nacsa.gov.my">www.nacsa.gov.my</a></div>
                     <div class="detail"><strong>Address</strong> Level LG &amp; G, West Wing, Perdana Putra, 62502 Putrajaya</div>
@@ -2221,7 +2223,7 @@ $statsStr        </div>
     <div class="email-hint">Fill in the highlighted fields, then click <strong>Copy Email</strong>. Or submit via the <a href="https://www.mycert.org.my/portal/online-form" target="_blank" style="color:#0984e3">Cyber999 Online Form</a> (select <strong>Intrusion Attempt</strong>).</div>
     <div class="email-hdr">
       <div class="hdr-row"><span class="hdr-text"><strong>To:</strong> cyber999@cybersecurity.my</span><button class="btn-copy-sm" onclick="copyField(this,'cyber999@cybersecurity.my')"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy</button></div>
-      <div class="hdr-row"><span class="hdr-text"><strong>Cc:</strong> admin@nacsa.gov.my, mycert@cybersecurity.my</span><button class="btn-copy-sm" onclick="copyField(this,'admin@nacsa.gov.my, mycert@cybersecurity.my')"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy</button></div>
+      <div class="hdr-row"><span class="hdr-text"><strong>Cc:</strong> cert@nc4.gov.my, mycert@cybersecurity.my</span><button class="btn-copy-sm" onclick="copyField(this,'cert@nc4.gov.my, mycert@cybersecurity.my')"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy</button></div>
       <div class="hdr-row"><span class="hdr-text"><strong>Subject:</strong> $emailSubject</span><button class="btn-copy-sm" onclick="copyField(this,'$emailSubject')"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy</button></div>
     </div>
     <div class="email-body" id="email-content">Dear Cyber999 Team,
